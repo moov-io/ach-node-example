@@ -1,17 +1,29 @@
-version: '3'
-
 services:
   ach:
-    image: moov/ach:v1.69.1
+    build:
+      context: .
+      dockerfile: Dockerfile.ach
     ports:
       - "8080:8080"
+    healthcheck:
+      test: ["CMD", "/bin/busybox", "wget", "-q", "-O", "-", "http://127.0.0.1:8080/ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+      start_period: 3s
     networks:
       - intranet
 
   example:
-    image: moov/ach-node-example:latest
+    build: .
     depends_on:
-      - ach
+      ach:
+        condition: service_healthy
+    environment:
+      ACH_URL: http://ach:8080
+      OUTPUT_PATH: /output/payroll.ach
+    volumes:
+      - .:/output
     networks:
       - intranet
 

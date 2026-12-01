@@ -1,0 +1,53 @@
+# Use https://app.stepsecurity.io/ to improve workflow security
+name: test
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+
+permissions: {}
+
+jobs:
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install and typecheck
+        run: |
+          npm ci
+          npx tsc --noEmit
+
+  compose:
+    name: Compose smoke test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and run the sample
+        run: docker compose up --build --abort-on-container-exit --exit-code-from example
+
+      - name: Check the payroll file
+        run: |
+          test -s payroll.ach
+          test "$(wc -c < payroll.ach)" -ge 480
+          grep -q "PAYROLL" payroll.ach
