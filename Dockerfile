@@ -1,19 +1,13 @@
-# Node 24.22.1 includes the 2026-10-21 security release
-# (CVE-2026-111497 Brotli RCE, TLS hostname bypasses).
-# https://nodejs.org/en/blog/vulnerability/october-2026-security-releases
 FROM node:26.13.1-slim
 
 ENV NODE_ENV=production
 
 WORKDIR /app
 
-## Copy package.json and package-lock.json before copy other files for better build caching
-COPY ./package.json package.json
-COPY ./package-lock.json package-lock.json
-COPY ./ ./
+# Copy package files first so npm ci is cached when only source files change.
+COPY package.json package-lock.json ./
+RUN npm ci
 
-RUN npm install
-
-RUN ls -l
+COPY payroll.ts employees.csv tsconfig.json ./
 
 CMD ["npm", "start"]

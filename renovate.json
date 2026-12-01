@@ -30,6 +30,13 @@
       ],
       "groupName": "docker major",
       "automerge": false
+    },
+    {
+      "description": "Keep TypeScript on the 5.x range so ts-node 10 can load it",
+      "matchPackageNames": [
+        "typescript"
+      ],
+      "allowedVersions": "<6.0.0"
     }
   ],
   "platformAutomerge": true

@@ -1,58 +1,79 @@
-# Getting Started 
-Building ACH files is no small task. The sheer number of fields required is enough to make your head spin. In this tutorial you will use our Node SDK and a CSV of mock employee payroll data   to generate a NACHA compliant PPD ACH file. 
+# moov-io/ach-node-example
 
-There are three steps to follow in creating a NACHA compliant PPD ACH file using the moov ACH project. Outside of the scope of this tutorial is how you will take your completed file and give it to your Bank for processing.
+This repository is a sample Node.js app. It is not the official SDK.
 
-## Build the File
-Publish to the moov ACH API
-Request the completed file from the moov ACH API
+The sample reads a CSV file of payroll data and uses the [moov-io/ach](https://github.com/moov-io/ach) HTTP API to build a NACHA-compliant PPD ACH file. To use the ACH API from Node.js in your own project, start with the [ach-node-sdk](https://github.com/moov-io/ach-node-sdk) package.
 
-This tutorial is meant for people with a robust understanding of ACH file management and who need to upgrade their parser or don’t want to reinvent one from scratch. If you’re looking for a full stack solution to sending ACH payments and more, you may want to look at Paygate. 
+If you need a full stack service that sends ACH files to your bank, see [achgateway](https://github.com/moov-io/achgateway).
 
-## Anatomy of an ACH File
-Before we dive in let’s talk about the structure of an ACH file. Every line of an ACH file is called a record, and records have all sorts of rules that you don’t need to know so we won’t get into them here. 
+## Prerequisites
 
-What you do need to know is that though you only need one File Header Record/Control Record pair, there can be multiple batches in a single file, for the sake of this tutorial we’ll only build a single batch.
+Install these tools before you run the sample:
 
+- [Node.js](https://nodejs.org/) 18 or later, and npm
+- [Docker](https://docs.docker.com/get-docker/) (when you run the ACH API in a container)
+
+## Run the sample
+
+1. Clone this repository and go to the project directory:
+
+   ```
+   git clone https://github.com/moov-io/ach-node-example.git
+   cd ach-node-example
+   ```
+
+2. Start the ACH API and the sample with Docker Compose:
+
+   ```
+   docker compose up --build
+   ```
+
+   Compose builds the sample image, starts the ACH API, waits until `GET /ping` succeeds, and then runs the sample.
+
+   Or run the ACH API in one terminal and the sample on your machine. In the first terminal:
+
+   ```
+   docker run --rm -p 8080:8080 moov/ach:v1.69.1
+   ```
+
+   In a second terminal:
+
+   ```
+   npm ci
+   npm start
+   ```
+
+   The sample calls `http://localhost:8080` by default. To use a different ACH API, set the `ACH_URL` environment variable. In Compose, the sample uses `http://ach:8080`.
+
+3. Read the output. A successful run prints the file ID and the contents URL, for example:
+
+   ```
+   File ID: 550e8400-e29b-41d4-a716-446655440000
+   Contents URL: http://localhost:8080/files/550e8400-e29b-41d4-a716-446655440000/contents
+   Wrote NACHA file to payroll.ach
+   ```
+
+   The sample writes the NACHA file to `payroll.ach` in the project directory. You can also fetch the same file from `/files/{id}/contents`, or list files at `http://localhost:8080/files`.
+
+## What the sample does
+
+1. Read employee rows from `employees.csv`. Amounts are in cents.
+2. Build one PPD credit batch with a `PAYROLL` description and computed dates.
+3. POST the file to the ACH API.
+4. GET the file contents and save them as `payroll.ach`.
+
+## Anatomy of an ACH file
+
+Each line of an ACH file is a record. You need one File Header and one File Control. A file can contain more than one batch. This sample builds a single batch.
 
 - File Header Record
     - Batch Header Record
         - PPD Entry Detail Records
     - Batch Control Record
-    - Batch2 Header Record
-        - PPD Entry Detail Records
-    - Batch2 Header Record
 - File Control Record
 
+Header records and control records mark the start and end of each section, in a way that is similar to HTML tags. Most of the payment data is in the PPD Entry Detail records. A batch can contain more than one entry.
 
-You may notice that header records and control records are similar to how HTML tags are used to cordon off different sections of the file. Most of the important information for a file is contained in the PPD Entry Detail Record and there may be multiple records in a single batch. 
+If you want a detailed breakdown of an ACH file, check out the [ACH file structure doc](https://github.com/moov-io/ach/blob/master/docs/file-structure.md). This sample uses typical values for many of the fields.
 
-If you’d like a detailed breakdown of what an ACH file entails, checkout out our [ACH file structure doc.](https://github.com/moov-io/ach/blob/master/docs/file-structure.md) For the purpose of this tutorial we’ll use the default values for many of the fields in your ACH file. 
-
-
-
-## Prerequisites
-Before we get started you’ll need to have docker and make installed:
-
-[Docker](https://docs.docker.com/get-docker/)
-
-
-[Make](https://apps.apple.com/us/app/xcode/id497799835?mt=12)
-
-Now all you need to do is star, fork, and clone this project. Next you’ll want to navigate to the project folder and run:
-
-```make```
-
-Then you’ll want to run:
-
-```docker-compose up```
-
-This will build the ACH API as well as creating an ACH file. Now that you’ve created your first ACH file you can take a look at it here:
-
-http://localhost:8080/files
-
-
-## What’s next?
-By running these two commands you have built an API that takes in data and builds a NACHA compliant ACH file. In this example you used hard coded data which you can view in the payroll.ts file. 
-
-The next steps to using this in your day to day operations would be to read payroll data from a CSV file and build multiple “Entry Detail Records” into this file. Once the file has been built you can upload it to your ODFI’s FTP service. 
+This tutorial is for people who already understand ACH files and want to build one with the Moov ACH API. It does not cover how you send a completed file to your bank.
