@@ -1,6 +1,6 @@
 # Local image only. Do not push this image to Docker Hub.
 # moov/ach is a scratch image and has no HTTP client for a /ping healthcheck.
-ARG ACH_IMAGE=moov/ach:v1.69.1
+ARG ACH_IMAGE=moov/ach:v1.70.1
 FROM busybox:1.38.0-musl AS busybox
 FROM ${ACH_IMAGE}
 COPY --from=busybox /bin/busybox /bin/busybox
