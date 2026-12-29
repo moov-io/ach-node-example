@@ -31,6 +31,7 @@ jobs:
         run: |
           npm ci
           npx tsc --noEmit
+          node -r ts-node/register ./payroll.test.ts
 
   compose:
     name: Compose smoke test
@@ -51,3 +52,4 @@ jobs:
           test -s payroll.ach
           test "$(wc -c < payroll.ach)" -ge 480
           grep -q "PAYROLL" payroll.ach
+          test "$(stat -c %u:%g payroll.ach)" = "$(id -u):$(id -g)"

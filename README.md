@@ -29,7 +29,7 @@ Install the tools for the way you run the sample:
    docker compose up --build
    ```
 
-   Compose builds the sample image, starts the ACH API, waits until `GET /ping` succeeds, and then runs the sample.
+   Compose builds the sample image, starts the ACH API, waits until `GET /ping` succeeds, and then runs the sample. The sample runs as the user and group that own the project directory, so that user owns `payroll.ach`. If an earlier version left a `payroll.ach` file that root owns, remove that file before you run the sample.
 
    Or run the ACH API in one terminal and the sample on your machine. In the first terminal:
 
@@ -56,7 +56,28 @@ Install the tools for the way you run the sample:
    Wrote NACHA file to payroll.ach
    ```
 
-   The sample writes the NACHA file to `payroll.ach` in the project directory. You can also fetch the same file from `/files/{id}/contents`, or list files at `http://localhost:8080/files`.
+   The sample writes the NACHA file to `payroll.ach` in the project directory. Set `OUTPUT_PATH` to write to a different path. You can also fetch the same file from `/files/{id}/contents`, or list files at `http://localhost:8080/files`.
+
+## CSV input
+
+The sample reads `employees.csv` from the project directory. The first row must contain the names of all five columns. The columns can be in any order. Each following row is one employee and must have the same number of fields as the header.
+
+| Column | Value |
+| --- | --- |
+| `identificationNumber` | Employee identifier, up to 15 characters. This value can be empty. |
+| `individualName` | Employee name, 1 to 22 characters. |
+| `routingNumber` | Nine digits, including leading zeros, with a valid routing number check digit. Do not use letters, spaces inside the number, or hyphens. |
+| `accountNumber` | Account number, 1 to 17 characters. Keep leading zeros. |
+| `amount` | Payment amount in cents, from 1 to 9999999999, with digits only. For example, `150000` is 1,500.00. |
+
+Put a field in double quotes if it contains a comma, for example `"Rivera, Alice"`. Use two double quotes for a double quote inside a quoted field. The sample removes spaces at the start and end of fields and ignores empty lines. If the input is invalid, the sample prints an error and does not create an ACH file.
+
+## Run tests
+
+```
+npm ci
+npm test
+```
 
 ## Stop Docker Compose
 
