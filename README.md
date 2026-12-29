@@ -8,10 +8,11 @@ If you need a full stack service that sends ACH files to your bank, see [achgate
 
 ## Prerequisites
 
-Install these tools before you run the sample:
+Install the tools for the way you run the sample:
 
-- [Node.js](https://nodejs.org/) 18 or later, and npm
-- [Docker](https://docs.docker.com/get-docker/) (when you run the ACH API in a container)
+- **Docker Compose:** Install [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/install/). Use the `docker compose` command. You do not need Node.js or npm on your machine.
+- **Local Node.js with the ACH API in Docker:** Install [Node.js](https://nodejs.org/) 18 or later, npm, and [Docker](https://docs.docker.com/get-docker/).
+- **Local Node.js with an existing ACH API:** Install [Node.js](https://nodejs.org/) 18 or later, and npm. Set `ACH_URL` if the ACH API is not at `http://localhost:8080`.
 
 ## Run the sample
 
@@ -33,7 +34,7 @@ Install these tools before you run the sample:
    Or run the ACH API in one terminal and the sample on your machine. In the first terminal:
 
    ```
-   docker run --rm -p 8080:8080 moov/ach:v1.69.1
+   docker run --rm -p 8080:8080 moov/ach:v1.72.2
    ```
 
    In a second terminal:
@@ -42,6 +43,8 @@ Install these tools before you run the sample:
    npm ci
    npm start
    ```
+
+   If the ACH API is already running, do not start a container. Run `npm ci` and `npm start`.
 
    The sample calls `http://localhost:8080` by default. To use a different ACH API, set the `ACH_URL` environment variable. In Compose, the sample uses `http://ach:8080`.
 
@@ -55,12 +58,54 @@ Install these tools before you run the sample:
 
    The sample writes the NACHA file to `payroll.ach` in the project directory. You can also fetch the same file from `/files/{id}/contents`, or list files at `http://localhost:8080/files`.
 
+## Stop Docker Compose
+
+To stop Docker Compose, run this command in the project directory:
+
+```
+docker compose down
+```
+
+This command removes the containers and the network. This command does not delete `payroll.ach`.
+
+If you start the ACH API with `docker run --rm`, press Ctrl+C in that terminal. Docker then stops the container and removes it.
+
+## Run the sample in CI
+
+To run the sample in continuous integration (CI), use this script. Compose exits when the `example` container exits:
+
+```
+status=0
+docker compose up --build --abort-on-container-exit --exit-code-from example || status=$?
+docker compose down || true
+exit $status
+```
+
+The `--abort-on-container-exit` flag stops all containers when one container stops. The `--exit-code-from` flag makes Compose return the exit code of the `example` service.
+
+The script runs `docker compose down` after `docker compose up`. The script also runs `docker compose down` when `docker compose up` fails. The script returns the exit code from `docker compose up`. If `docker compose down` fails, the script continues.
+
 ## What the sample does
 
 1. Read employee rows from `employees.csv`. Amounts are in cents.
 2. Build one PPD credit batch with a `PAYROLL` description and computed dates.
 3. POST the file to the ACH API.
 4. GET the file contents and save them as `payroll.ach`.
+
+## Effective entry date
+
+The sample sets the effective entry date to the next day that is not a Saturday or a Sunday. The sample does not skip bank holidays. January 1 is a bank holiday. If you run the sample on December 31 and January 1 is a weekday, the effective entry date is January 1. Check the effective entry date in `payroll.ach` before you use the file.
+
+The sample uses the time zone of the process that runs it. When you do not set `TZ`, the sample uses the local time zone of your machine. When you do not set `TZ`, the Compose `example` container uses UTC. The UTC date can be different from your local date. To use another time zone in Compose, set `TZ` for the `example` service in `docker-compose.yml`. For example, set `TZ: America/Chicago`.
+
+## Build and publish the sample image
+
+Run these commands in the project directory. The `makefile` has two targets:
+
+- `make docker`: Pull the base image, build the sample image, and add two tags. The tags are `moov/ach-node-example:<version>` and `moov/ach-node-example:latest`. The version is `vYYYY.MM.DD.1`. The date in the version is the current UTC date. The version always ends with `.1`.
+- `make release`: Push both tags to Docker Hub. Run `make docker` before `make release`. Log in to Docker Hub before you run `make release`. Your account must have permission to push `moov/ach-node-example`.
+
+You do not need these targets to run the sample.
 
 ## Anatomy of an ACH file
 
