@@ -50,5 +50,19 @@
       "enabled": false
     }
   ],
-  "platformAutomerge": true
+  "platformAutomerge": true,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track the ACH image version in the README",
+      "managerFilePatterns": [
+        "/^README\\.md$/"
+      ],
+      "matchStrings": [
+        "moov/ach:(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)"
+      ],
+      "depNameTemplate": "moov/ach",
+      "datasourceTemplate": "docker"
+    }
+  ]
 }
