@@ -34,7 +34,7 @@ Install the tools for the way you run the sample:
    Or run the ACH API in one terminal and the sample on your machine. In the first terminal:
 
    ```
-   docker run --rm -p 8080:8080 moov/ach:v1.72.3
+   docker run --rm -p 8080:8080 moov/ach:v1.72.4
    ```
 
    In a second terminal:
