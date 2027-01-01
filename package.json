@@ -6,7 +6,7 @@
   "scripts": {
     "start": "ts-node payroll.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsc --noEmit"
+    "test": "tsc --noEmit && node -r ts-node/register ./payroll.test.ts"
   },
   "dependencies": {
     "ach-node-sdk": "^1.12.0",

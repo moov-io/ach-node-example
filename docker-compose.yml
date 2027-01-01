@@ -16,6 +16,17 @@ services:
 
   example:
     build: .
+    # Start the sample as the owner of the mounted project directory.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        if [ "$$(id -u)" -eq 0 ]; then
+          exec setpriv --reuid="$$(stat -c %u /output)" --regid="$$(stat -c %g /output)" --clear-groups env HOME=/tmp "$$@"
+        fi
+        exec "$$@"
+      - compose-entrypoint
+    command: ["npm", "start"]
     depends_on:
       ach:
         condition: service_healthy

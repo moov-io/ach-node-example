@@ -60,7 +60,7 @@ function nextBusinessDay(date: Date): Date {
     return next;
 }
 
-function parseCsvLine(line: string): string[] {
+function parseCsvLine(line: string, prefix: string): string[] {
     const fields: string[] = [];
     let current = '';
     let inQuotes = false;
@@ -80,6 +80,9 @@ function parseCsvLine(line: string): string[] {
             current += ch;
         }
     }
+    if (inQuotes) {
+        throw new Error(`${prefix} has a double quote that is not closed`);
+    }
     fields.push(current.trim());
     return fields;
 }
@@ -89,7 +92,7 @@ function parsePayrollCsv(text: string): Employee[] {
     if (lines.length < 2) {
         throw new Error('employees.csv must include a header row and at least one employee');
     }
-    const header = parseCsvLine(lines[0]).map((name) => name.trim());
+    const header = parseCsvLine(lines[0], 'employees.csv row 1').map((name) => name.trim());
     const index = (name: string): number => {
         const i = header.indexOf(name);
         if (i < 0) {
@@ -104,33 +107,86 @@ function parsePayrollCsv(text: string): Employee[] {
     const amountIdx = index('amount');
 
     return lines.slice(1).map((line, row) => {
-        const cols = parseCsvLine(line);
-        const amount = Number(cols[amountIdx]);
-        if (!Number.isInteger(amount) || amount < 0) {
-            throw new Error(`employees.csv row ${row + 2} has an invalid amount`);
+        const prefix = `employees.csv row ${row + 2}`;
+        const cols = parseCsvLine(line, prefix);
+        if (cols.length !== header.length) {
+            throw new Error(`${prefix} must have ${header.length} columns, but has ${cols.length}`);
         }
-        const routingNumber = (cols[routingIdx] || '').replace(/\D/g, '');
-        if (routingNumber.length !== 9) {
-            throw new Error(`employees.csv row ${row + 2} must have a 9-digit routing number`);
+        const amountText = cols[amountIdx];
+        const amount = Number(amountText);
+        if (!/^[0-9]+$/.test(amountText) || !Number.isSafeInteger(amount) || amount < 1 || amount > 9999999999) {
+            throw new Error(`${prefix} must have an amount in cents from 1 to 9999999999, with digits only`);
+        }
+        const routingNumber = cols[routingIdx];
+        if (!/^[0-9]{9}$/.test(routingNumber)) {
+            throw new Error(`${prefix} must have a 9-digit routing number`);
+        }
+        if (!validCheckDigit(routingNumber)) {
+            throw new Error(`${prefix} has a routing number with an invalid check digit`);
+        }
+        const identificationNumber = cols[idIdx];
+        const individualName = cols[nameIdx];
+        const accountNumber = cols[accountIdx];
+        if ([...identificationNumber].length > 15) {
+            throw new Error(`${prefix} must have an identificationNumber of 15 characters or fewer`);
+        }
+        if (individualName.length === 0 || [...individualName].length > 22) {
+            throw new Error(`${prefix} must have an individualName of 1 to 22 characters`);
+        }
+        if (accountNumber.length === 0 || [...accountNumber].length > 17) {
+            throw new Error(`${prefix} must have an accountNumber of 1 to 17 characters`);
         }
         return {
-            identificationNumber: cols[idIdx],
-            individualName: cols[nameIdx],
+            identificationNumber,
+            individualName,
             routingNumber,
-            accountNumber: cols[accountIdx],
+            accountNumber,
             amount,
         };
     });
 }
 
-function getErrorData(err: unknown): unknown {
-    if (typeof err === 'object' && err !== null && 'response' in err) {
-        const data = (err as { response?: { data?: unknown } }).response?.data;
-        if (data !== undefined) {
-            return data;
+function validCheckDigit(routingNumber: string): boolean {
+    const weights = [3, 7, 1, 3, 7, 1, 3, 7, 1];
+    let sum = 0;
+    for (let i = 0; i < weights.length; i++) {
+        sum += Number(routingNumber[i]) * weights[i];
+    }
+    return sum % 10 === 0;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
+}
+
+function getErrorMessage(err: unknown): string {
+    let message = 'Unknown error';
+    if (err instanceof Error) {
+        message = err.message;
+    } else if (typeof err === 'string' && err.trim()) {
+        message = err;
+    }
+    if (isRecord(err) && isRecord(err.response)) {
+        let data = err.response.data;
+        if (typeof data === 'string') {
+            try {
+                data = JSON.parse(data);
+            } catch {
+                // The API returned a plain text error.
+            }
+        }
+        if (typeof data === 'string' && data.trim()) {
+            message = data;
+        } else if (isRecord(data)) {
+            if (typeof data.error === 'string' && data.error.trim()) {
+                message = data.error;
+            } else if (typeof data.message === 'string' && data.message.trim()) {
+                message = data.message;
+            }
         }
     }
-    return err;
+    message = message.replace(/\s*[\r\n]+\s*/g, ' ').trim();
+    return message || 'Unknown error';
 }
 
 async function waitForAch(): Promise<void> {
@@ -189,9 +245,8 @@ function createFile(fileID: string, body: CreateFile) {
 }
 
 async function main(): Promise<void> {
-    await waitForAch();
-
     const employees = parsePayrollCsv(await fs.readFile(csvPath, 'utf8'));
+    await waitForAch();
     const now = new Date();
     const effective = nextBusinessDay(now);
     const fileID = randomUUID();
@@ -262,7 +317,11 @@ async function main(): Promise<void> {
     console.log(`Wrote NACHA file to ${outputPath}`);
 }
 
-main().catch((err: unknown) => {
-    console.error(getErrorData(err));
-    process.exitCode = 1;
-});
+if (require.main === module) {
+    main().catch((err: unknown) => {
+        console.error(getErrorMessage(err));
+        process.exitCode = 1;
+    });
+}
+
+export { parsePayrollCsv, getErrorMessage };
